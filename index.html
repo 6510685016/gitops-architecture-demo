@@ -1,0 +1,2626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kubernetes CI/CD GitOps Architecture</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            color: #2c3e50;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #7f8c8d;
+            font-size: 1.2em;
+        }
+
+        .architecture-main {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+            margin-bottom: 40px;
+        }
+
+        .machines-section {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 30px;
+            position: relative;
+            min-height: 600px;
+        }
+
+        .gitops-section {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 30px;
+        }
+
+        .section-title {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 20px;
+            text-align: center;
+            border-bottom: 3px solid #3498db;
+            padding-bottom: 10px;
+        }
+
+        .machine-box {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+            border: 3px solid;
+            transition: transform 0.3s ease;
+        }
+
+        .machine-box:hover {
+            transform: translateY(-3px);
+        }
+
+        .machine1 {
+            border-color: #3498db;
+        }
+
+        .machine2 {
+            border-color: #2ecc71;
+        }
+
+        .machine3 {
+            border-color: #e74c3c;
+        }
+
+        .machine-title {
+            text-align: center;
+            padding: 12px;
+            border-radius: 8px;
+            color: white;
+            font-weight: bold;
+            font-size: 1.1em;
+            margin-bottom: 15px;
+        }
+
+        .machine1 .machine-title {
+            background: linear-gradient(135deg, #3498db, #2980b9);
+        }
+
+        .machine2 .machine-title {
+            background: linear-gradient(135deg, #2ecc71, #27ae60);
+        }
+
+        .machine3 .machine-title {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+        }
+
+        .component-list {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .component-mini {
+            background: #f8f9fa;
+            padding: 8px 12px;
+            border-radius: 6px;
+            border-left: 4px solid;
+            font-size: 0.85em;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s ease;
+        }
+
+        .component-mini:hover {
+            transform: translateX(5px);
+            background: #e3f2fd;
+        }
+
+        .machine1 .component-mini {
+            border-left-color: #3498db;
+        }
+
+        .machine2 .component-mini {
+            border-left-color: #2ecc71;
+        }
+
+        .machine3 .component-mini {
+            border-left-color: #e74c3c;
+        }
+
+        .component-name {
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .component-port {
+            color: #7f8c8d;
+            font-size: 0.8em;
+            background: rgba(0,0,0,0.1);
+            padding: 2px 6px;
+            border-radius: 3px;
+        }
+
+        /* Connection Lines - Improved */
+        .connections-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .connection-line {
+            stroke-width: 3;
+            fill: none;
+            stroke-dasharray: 8,4;
+            animation: dash-flow 3s linear infinite;
+            opacity: 0.8;
+        }
+
+        .connection-line.active {
+            stroke-width: 4;
+            stroke-dasharray: 0;
+            opacity: 1;
+            filter: drop-shadow(0 0 6px currentColor);
+        }
+
+        @keyframes dash-flow {
+            to {
+                stroke-dashoffset: -24;
+            },
+            'grafana': {
+                title: '📊 Grafana Dashboard',
+                icon: '📊',
+                origin: 'Grafana Labs Open Source Visualization Platform',
+                description: 'Web-based visualization และ analytics platform สำหรับ monitoring data',
+                sections: [
+                    {
+                        title: '📋 Visualization Functions',
+                        content: [
+                            'สร้าง dashboards และ panels สำหรับ visualize metrics',
+                            'Query data จาก multiple data sources (Prometheus, Loki)',
+                            'Alerting และ notification system',
+                            'User management และ organization features'
+                        ]
+                    },
+                    {
+                        title: '🔗 Dependencies',
+                        content: [
+                            '<span class="dependency-tag">Prometheus</span> - metrics data source',
+                            '<span class="dependency-tag">Loki</span> - logs data source',
+                            '<span class="dependency-tag">Database</span> - store dashboards และ configurations'
+                        ]
+                    },
+                    {
+                        title: '🚪 Ports & Protocols',
+                        content: [
+                            '<span class="port-badge">3000</span> - Web UI interface',
+                            'HTTP API สำหรับ programmatic access'
+                        ]
+                    }
+                ]
+            },
+            'loki': {
+                title: '📝 Loki Log Aggregation',
+                icon: '📝',
+                origin: 'Grafana Labs - Prometheus-inspired Log Aggregation',
+                description: 'Log aggregation system ที่ออกแบบมาเพื่อให้เข้ากันได้ดีกับ Prometheus',
+                sections: [
+                    {
+                        title: '📋 Log Functions',
+                        content: [
+                            'Aggregate logs จาก multiple sources',
+                            'Index เฉพาะ metadata ไม่ใช่ log content (cost-effective)',
+                            'LogQL query language คล้าย PromQL',
+                            'Integration กับ Grafana สำหรับ visualization'
+                        ]
+                    },
+                    {
+                        title: '🔗 Dependencies',
+                        content: [
+                            '<span class="dependency-tag">Promtail</span> - log shipping agent',
+                            '<span class="dependency-tag">Object Storage</span> - เก็บ log data',
+                            '<span class="dependency-tag">Grafana</span> - query และ visualize logs'
+                        ]
+                    },
+                    {
+                        title: '🚪 Ports & Protocols',
+                        content: [
+                            '<span class="port-badge">3100</span> - HTTP API endpoint',
+                            'HTTP push model จาก log agents'
+                        ]
+                    }
+                ]
+            },
+            'kubelet': {
+                title: '🔧 Kubelet Agent',
+                icon: '🔧',
+                origin: 'Kubernetes Node Component',
+                description: 'Primary node agent ที่ run บนทุก worker node และสื่อสารกับ Control Plane',
+                sections: [
+                    {
+                        title: '📋 Node Management',
+                        content: [
+                            'รับ Pod specifications จาก API Server',
+                            'สั่ง Container Runtime ให้ start/stop containers',
+                            'Monitor pod และ container health',
+                            'Report node และ pod status กลับไปยัง API Server'
+                        ]
+                    },
+                    {
+                        title: '🔗 Dependencies',
+                        content: [
+                            '<span class="dependency-tag">Container Runtime</span> - containerd/Docker สำหรับ container management',
+                            '<span class="dependency-tag">API Server</span> - รับ instructions และ report status',
+                            '<span class="dependency-tag">CNI Plugins</span> - network configuration'
+                        ]
+                    },
+                    {
+                        title: '🚪 Ports & Protocols',
+                        content: [
+                            '<span class="port-badge">10250</span> - API server สำหรับ control plane communication',
+                            'HTTPS สำหรับ secure communication'
+                        ]
+                    }
+                ]
+            },
+            'kube-proxy': {
+                title: '🌐 Kube-proxy Network',
+                icon: '🌐',
+                origin: 'Kubernetes Node Component',
+                description: 'Network proxy ที่ implement Kubernetes Service abstraction บนแต่ละ node',
+                sections: [
+                    {
+                        title: '📋 Network Functions',
+                        content: [
+                            'Maintain network rules สำหรับ Services',
+                            'Load balancing traffic ไปยัง Pod endpoints',
+                            'Handle Service discovery และ routing',
+                            'Implement Service types (ClusterIP, NodePort, LoadBalancer)'
+                        ]
+                    },
+                    {
+                        title: '🔗 Dependencies',
+                        content: [
+                            '<span class="dependency-tag">API Server</span> - watch Service และ Endpoints changes',
+                            '<span class="dependency-tag">iptables/IPVS</span> - actual traffic routing implementation',
+                            '<span class="dependency-tag">CNI</span> - network interface management'
+                        ]
+                    },
+                    {
+                        title: '🚪 Ports & Protocols',
+                        content: [
+                            '<span class="port-badge">10256</span> - Health check endpoint',
+                            'iptables rules สำหรับ traffic routing'
+                        ]
+                    }
+                ]
+            },
+            'promtail': {
+                title: '📤 Promtail (จาก Loki)',
+                icon: '📤',
+                origin: 'Grafana Loki Ecosystem Component',
+                description: 'Log shipping agent ที่ collect logs จาก local files และ ship ไปยัง Loki',
+                sections: [
+                    {
+                        title: '📋 Log Shipping',
+                        content: [
+                            'Tail log files จาก filesystem',
+                            'Parse และ label logs ตาม configuration',
+                            'Ship logs ไปยัง Loki via HTTP',
+                            'Handle log rotation และ discovery ของ new files'
+                        ]
+                    },
+                    {
+                        title: '🔗 Dependencies',
+                        content: [
+                            '<span class="dependency-tag">Loki Server</span> - destination สำหรับ log shipping',
+                            '<span class="dependency-tag">Log Files</span> - application และ system logs',
+                            '<span class="dependency-tag">Kubernetes API</span> - pod discovery และ metadata'
+                        ]
+                    },
+                    {
+                        title: '🚪 Ports & Protocols',
+                        content: [
+                            '<span class="port-badge">9080</span> - HTTP metrics endpoint',
+                            'HTTP POST ไปยัง Loki push API'
+                        ]
+                    }
+                ]
+            },
+            'jenkins': {
+                title: '🔨 Jenkins CI/CD',
+                icon: '🔨',
+                origin: 'Hudson Project Fork - CI/CD Automation Server',
+                description: 'Open source automation server สำหรับ Continuous Integration และ Continuous Deployment',
+                sections: [
+                    {
+                        title: '📋 CI/CD Functions',
+                        content: [
+                            'Execute build pipelines จาก Git webhooks',
+                            'Run automated tests และ code quality checks',
+                            'Build และ push Docker images',
+                            'Integrate กับ external tools (SonarQube, Nexus, etc.)'
+                        ]
+                    },
+                    {
+                        title: '🔗 Dependencies',
+                        content: [
+                            '<span class="dependency-tag">Git Repositories</span> - source code และ webhook triggers',
+                            '<span class="dependency-tag">Docker Engine</span> - build container images',
+                            '<span class="dependency-tag">SonarQube</span> - code quality analysis',
+                            '<span class="dependency-tag">Nexus Registry</span> - artifact และ image storage'
+                        ]
+                    },
+                    {
+                        title: '🚪 Ports & Protocols',
+                        content: [
+                            '<span class="port-badge">8080</span> - Web UI และ API',
+                            'Git over HTTPS สำหรับ source code access',
+                            'Docker Registry API สำหรับ image operations'
+                        ]
+                    }
+                ]
+            },
+            'sonarqube': {
+                title: '🔍 SonarQube Quality',
+                icon: '🔍',
+                origin: 'SonarSource - Code Quality Platform',
+                description: 'Platform สำหรับ continuous code quality analysis และ security vulnerability detection',
+                sections: [
+                    {
+                        title: '📋 Quality Analysis',
+                        content: [
+                            'Static code analysis สำหรับ bugs และ vulnerabilities',
+                            'Code coverage analysis',
+                            'Technical debt และ maintainability metrics',
+                            'Quality gates สำหรับ pass/fail decisions'
+                        ]
+                    },
+                    {
+                        title: '🔗 Dependencies',
+                        content: [
+                            '<span class="dependency-tag">PostgreSQL</span> - database สำหรับ analysis results',
+                            '<span class="dependency-tag">Jenkins</span> - integration ใน CI pipeline',
+                            '<span class="dependency-tag">Source Code</span> - target สำหรับ analysis'
+                        ]
+                    },
+                    {
+                        title: '🚪 Ports & Protocols',
+                        content: [
+                            '<span class="port-badge">9000</span> - Web UI และ API',
+                            'HTTP API สำหรับ CI/CD integration'
+                        ]
+                    }
+                ]
+            },
+            'postgresql': {
+                title: '🐘 PostgreSQL Database',
+                icon: '🐘',
+                origin: 'PostgreSQL Global Development Group',
+                description: 'Open source relational database สำหรับ SonarQube data storage',
+                sections: [
+                    {
+                        title: '📋 Database Functions',
+                        content: [
+                            'Store SonarQube analysis results และ configurations',
+                            'User management และ project metadata',
+                            'Historical analysis data สำหรับ trends',
+                            'Quality gate rules และ thresholds'
+                        ]
+                    },
+                    {
+                        title: '🔗 Dependencies',
+                        content: [
+                            '<span class="dependency-tag">SonarQube Server</span> - primary database client',
+                            '<span class="dependency-tag">Persistent Storage</span> - data persistence',
+                            '<span class="dependency-tag">Backup System</span> - data protection'
+                        ]
+                    },
+                    {
+                        title: '🚪 Ports & Protocols',
+                        content: [
+                            '<span class="port-badge">5432</span> - PostgreSQL protocol',
+                            'TCP connection จาก SonarQube server'
+                        ]
+                    }
+                ]
+            },
+            'nexus-registry': {
+                title: '📦 Nexus Repository',
+                icon: '📦',
+                origin: 'Sonatype Nexus - Universal Artifact Repository',
+                description: 'Universal repository manager สำหรับ software artifacts และ Docker images',
+                sections: [
+                    {
+                        title: '📋 Repository Functions',
+                        content: [
+                            'Docker Registry สำหรับ container images',
+                            'Maven/NPM repository สำหรับ software artifacts',
+                            'Proxy repository สำหรับ upstream repositories',
+                            'Security scanning และ license compliance'
+                        ]
+                    },
+                    {
+                        title: '🔗 Dependencies',
+                        content: [
+                            '<span class="dependency-tag">Jenkins</span> - push artifacts และ images หลัง build',
+                            '<span class="dependency-tag">Kubernetes</span> - pull container images สำหรับ deployment',
+                            '<span class="dependency-tag">Persistent Storage</span> - artifact storage'
+                        ]
+                    },
+                    {
+                        title: '🚪 Ports & Protocols',
+                        content: [
+                            '<span class="port-badge">8081</span> - Web UI และ management API',
+                            '<span class="port-badge">8082</span> - Docker Registry API',
+                            'Docker Registry v2 API protocol'
+                        ]
+                    }
+                ]
+            },
+            'trivy-scanner': {
+                title: '🛡️ Trivy Security Scanner',
+                icon: '🛡️',
+                origin: 'Aqua Security - Vulnerability Scanner',
+                description: 'Security vulnerability scanner สำหรับ container images และ application dependencies',
+                sections: [
+                    {
+                        title: '📋 Security Scanning',
+                        content: [
+                            'Scan container images สำหรับ OS และ application vulnerabilities',
+                            'Check for misconfiguration ใน IaC files',
+                            'License compliance scanning',
+                            'Generate security reports และ SBOM'
+                        ]
+                    },
+                    {
+                        title: '🔗 Dependencies',
+                        content: [
+                            '<span class="dependency-tag">Jenkins</span> - integration ใน CI pipeline',
+                            '<span class="dependency-tag">Docker Images</span> - scan targets',
+                            '<span class="dependency-tag">Vulnerability Database</span> - updated vulnerability data'
+                        ]
+                    },
+                    {
+                        title: '🚪 Ports & Protocols',
+                        content: [
+                            'Command-line tool (ไม่มี persistent port)',
+                            'Docker API สำหรับ image access',
+                            'HTTPS สำหรับ vulnerability database updates'
+                        ]
+                    }
+                ]
+            },
+            'docker-engine': {
+                title: '🐳 Docker Engine',
+                icon: '🐳',
+                origin: 'Docker Inc. - Container Runtime',
+                description: 'Container runtime สำหรับ build, run, และ manage containers',
+                sections: [
+                    {
+                        title: '📋 Container Functions',
+                        content: [
+                            'Build container images จาก Dockerfiles',
+                            'Run และ manage container lifecycle',
+                            'Container networking และ storage management',
+                            'Registry operations (push/pull images)'
+                        ]
+                    },
+                    {
+                        title: '🔗 Dependencies',
+                        content: [
+                            '<span class="dependency-tag">Jenkins</span> - สำหรับ build และ push operations',
+                            '<span class="dependency-tag">Nexus Registry</span> - image storage destination',
+                            '<span class="dependency-tag">Linux Kernel</span> - container runtime support'
+                        ]
+                    },
+                    {
+                        title: '🚪 Ports & Protocols',
+                        content: [
+                            '<span class="port-badge">2376</span> - Docker daemon API (TLS)',
+                            'Docker CLI protocol',
+                            'Registry API สำหรับ image operations'
+                        ]
+                    }
+                ]
+            },
+            'container-runtime': {
+                title: '📦 Container Runtime (containerd)',
+                icon: '📦',
+                origin: 'CNCF - Container Runtime',
+                description: 'Low-level container runtime ที่ manage container lifecycle บน Kubernetes nodes',
+                sections: [
+                    {
+                        title: '📋 Runtime Functions',
+                        content: [
+                            'Pull container images จาก registries',
+                            'Create และ start containers ตาม Pod specs',
+                            'Monitor container health และ resource usage',
+                            'Handle container networking ผ่าน CNI'
+                        ]
+                    },
+                    {
+                        title: '🔗 Dependencies',
+                        content: [
+                            '<span class="dependency-tag">Kubelet</span> - receives container management commands',
+                            '<span class="dependency-tag">CNI Plugins</span> - network configuration',
+                            '<span class="dependency-tag">Image Registry</span> - source สำหรับ container images'
+                        ]
+                    },
+                    {
+                        title: '🚪 Ports & Protocols',
+                        content: [
+                            'Unix socket communication กับ kubelet',
+                            'Registry API สำหรับ image pulling',
+                            'CNI protocol สำหรับ networking'
+                        ]
+                    }
+                ]
+            },
+            'app-pods': {
+                title: '🚀 Application Pods',
+                icon: '🚀',
+                origin: 'Kubernetes Workload Resource',
+                description: 'Running application containers ที่ deployed บน worker nodes',
+                sections: [
+                    {
+                        title: '📋 Application Runtime',
+                        content: [
+                            'Host application containers ที่ serve business logic',
+                            'Share network และ storage resources ภายใน Pod',
+                            'Expose application metrics สำหรับ monitoring',
+                            'Handle HTTP/API requests จาก users'
+                        ]
+                    },
+                    {
+                        title: '🔗 Dependencies',
+                        content: [
+                            '<span class="dependency-tag">Container Images</span> - จาก Nexus registry',
+                            '<span class="dependency-tag">ConfigMaps/Secrets</span> - configuration และ credentials',
+                            '<span class="dependency-tag">Services</span> - network access และ load balancing',
+                            '<span class="dependency-tag">Ingress</span> - external traffic routing'
+                        ]
+                    },
+                    {
+                        title: '🚪 Ports & Protocols',
+                        content: [
+                            'Dynamic ports ตาม application requirements',
+                            'HTTP/HTTPS สำหรับ web applications',
+                            'Custom protocols สำหรับ specialized applications'
+                        ]
+                    }
+                ]
+            },
+            'ingress-ctrl': {
+                title: '🚪 Ingress Controller',
+                icon: '🚪',
+                origin: 'Kubernetes Networking Component (NGINX/Traefik)',
+                description: 'HTTP/HTTPS load balancer และ reverse proxy สำหรับ external access',
+                sections: [
+                    {
+                        title: '📋 Traffic Management',
+                        content: [
+                            'Route external HTTP/HTTPS traffic ไปยัง Services',
+                            'SSL/TLS termination และ certificate management',
+                            'Load balancing และ health checking',
+                            'Request routing based on host/path rules'
+                        ]
+                    },
+                    {
+                        title: '🔗 Dependencies',
+                        content: [
+                            '<span class="dependency-tag">Services</span> - backend targets สำหรับ traffic routing',
+                            '<span class="dependency-tag">Ingress Resources</span> - routing configuration',
+                            '<span class="dependency-tag">Cert-Manager</span> - SSL certificate automation',
+                            '<span class="dependency-tag">DNS</span> - domain name resolution'
+                        ]
+                    },
+                    {
+                        title: '🚪 Ports & Protocols',
+                        content: [
+                            '<span class="port-badge">80</span> - HTTP traffic',
+                            '<span class="port-badge">443</span> - HTTPS traffic',
+                            'HTTP/2 และ WebSocket support'
+                        ]
+                    }
+                ]
+            }
+        }
+
+        // Modal functionality
+        const modal = document.getElementById('fileModal');
+        const modalTitle = document.getElementById('modalTitle');
+        const fileContent = document.getElementById('fileContent');
+
+        function showFileContent(fileType, data = {}) {
+            let content;
+            
+            if (fileType === 'values-env') {
+                content = generateEnvValues(data.env, data.app);
+            } else if (fileType === 'argocd-app') {
+                content = generateArgoCDApp(data.app);
+            } else {
+                const key = fileType + (data.type ? `-${data.type}` : '');
+                content = fileExamples[key];
+            }
+
+            if (content) {
+                modalTitle.textContent = content.title;
+                fileContent.innerHTML = content.content;
+                modal.style.display = 'block';
+            }
+        }
+
+        // Enhanced event listeners and modal functionality
+        document.addEventListener('DOMContentLoaded', () => {
+            // Close modals
+            document.querySelectorAll('.close').forEach(closeBtn => {
+                closeBtn.addEventListener('click', (e) => {
+                    const modal = e.target.closest('.modal');
+                    if (modal) modal.style.display = 'none';
+                });
+            });
+
+            // Close modals on background click
+            window.addEventListener('click', (e) => {
+                if (e.target.classList.contains('modal')) {
+                    e.target.style.display = 'none';
+                }
+            });
+
+            // Click events for GitOps files
+            document.querySelectorAll('.clickable-file').forEach(file => {
+                file.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const fileType = file.dataset.file;
+                    const data = {
+                        type: file.dataset.type,
+                        env: file.dataset.env,
+                        app: file.dataset.app
+                    };
+                    showFileContent(fileType, data);
+                });
+            });
+
+            // Enhanced hover effects for machines and components
+            const components = document.querySelectorAll('.component-mini');
+            const machines = document.querySelectorAll('.machine-box');
+            
+            components.forEach(component => {
+                if (component) {
+                    component.addEventListener('mouseenter', () => {
+                        component.style.transform = 'translateX(8px) scale(1.02)';
+                        component.style.background = '#e3f2fd';
+                        component.style.borderLeftWidth = '6px';
+                    });
+                    
+                    component.addEventListener('mouseleave', () => {
+                        component.style.transform = 'translateX(0) scale(1)';
+                        component.style.background = '#f8f9fa';
+                        component.style.borderLeftWidth = '4px';
+                    });
+                }
+            });
+            
+            machines.forEach(machine => {
+                if (machine) {
+                    machine.addEventListener('mouseenter', () => {
+                        machine.style.transform = 'translateY(-5px) scale(1.02)';
+                        machine.style.boxShadow = '0 15px 40px rgba(0, 0, 0, 0.15)';
+                    });
+                    
+                    machine.addEventListener('mouseleave', () => {
+                        machine.style.transform = 'translateY(0) scale(1)';
+                        machine.style.boxShadow = '0 8px 25px rgba(0, 0, 0, 0.1)';
+                    });
+                }
+            });
+        });
+    </script>
+        }
+
+        .flow-label {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.75em;
+            font-weight: bold;
+            color: #2c3e50;
+            border: 2px solid;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(5px);
+            transform: translate(-50%, -50%);
+            z-index: 15;
+            white-space: nowrap;
+        }
+
+        .flow-label.ci { border-color: #e74c3c; color: #e74c3c; }
+        .flow-label.cd { border-color: #2ecc71; color: #2ecc71; }
+        .flow-label.monitoring { border-color: #f39c12; color: #f39c12; }
+
+        /* GitOps Structure */
+        .gitops-tree {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            font-family: 'Courier New', monospace;
+            border: 2px solid #3498db;
+        }
+
+        .gitops-tree pre {
+            color: #2c3e50;
+            line-height: 1.6;
+            font-size: 0.9em;
+        }
+
+        .tree-folder {
+            color: #3498db;
+            font-weight: bold;
+        }
+
+        .tree-file {
+            color: #e74c3c;
+        }
+
+        .tree-path {
+            color: #27ae60;
+        }
+
+        /* Flow Steps */
+        .flow-steps {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-top: 30px;
+            padding: 30px;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        .flow-step {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            position: relative;
+            transition: transform 0.3s ease;
+        }
+
+        .flow-step:hover {
+            transform: scale(1.05);
+        }
+
+        .flow-step:nth-child(2n) {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+
+        .flow-step:nth-child(3n) {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        }
+
+        .step-number {
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            width: 35px;
+            height: 35px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 15px;
+            font-weight: bold;
+            font-size: 1.2em;
+        }
+
+        .step-title {
+            font-weight: bold;
+            font-size: 1.1em;
+            margin-bottom: 8px;
+        }
+
+        .step-desc {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 1200px) {
+            .architecture-main {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 15px;
+            }
+            
+            .machines-section, .gitops-section {
+                padding: 20px;
+            }
+            
+            .component-list {
+                grid-template-columns: 1fr;
+            }
+            
+            .flow-steps {
+                grid-template-columns: 1fr;
+                padding: 20px;
+            }
+        }
+
+        /* Legend */
+        .legend {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-top: 30px;
+            padding: 30px;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        .legend-section {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+        }
+
+        .legend-section h4 {
+            color: #2c3e50;
+            margin-bottom: 15px;
+            border-bottom: 2px solid #ecf0f1;
+            padding-bottom: 8px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin: 10px 0;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+            margin-right: 12px;
+        }
+
+        .highlight-text {
+            background: linear-gradient(45deg, #ff6b6b, #4ecdc4);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: bold;
+        }
+
+        /* Flow Details Section */
+        .flow-details {
+            margin-top: 40px;
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        .flow-explanation-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 30px;
+            margin-top: 20px;
+        }
+
+        .flow-explanation {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 25px;
+            border-left: 5px solid;
+        }
+
+        .ci-flow {
+            border-left-color: #e74c3c;
+        }
+
+        .control-flow {
+            border-left-color: #3498db;
+        }
+
+        .worker-flow {
+            border-left-color: #2ecc71;
+        }
+
+        .flow-explanation h3 {
+            color: #2c3e50;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+
+        .flow-explanation h4 {
+            color: #34495e;
+            margin: 20px 0 15px 0;
+            font-size: 1.1em;
+            border-bottom: 2px solid #ecf0f1;
+            padding-bottom: 8px;
+        }
+
+        .pipeline-steps {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .pipeline-step {
+            display: flex;
+            align-items: flex-start;
+            gap: 15px;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+            transition: transform 0.3s ease;
+        }
+
+        .pipeline-step:hover {
+            transform: translateX(5px);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .step-icon {
+            font-size: 1.2em;
+            min-width: 30px;
+            text-align: center;
+        }
+
+        .step-content {
+            flex: 1;
+        }
+
+        .step-content strong {
+            color: #2c3e50;
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        /* Protocol Details Section */
+        .protocol-details {
+            margin-top: 40px;
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        .protocol-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 25px;
+            margin-top: 20px;
+        }
+
+        .protocol-section {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            border-top: 4px solid;
+        }
+
+        .protocol-section:nth-child(1) {
+            border-top-color: #e74c3c;
+        }
+
+        .protocol-section:nth-child(2) {
+            border-top-color: #2ecc71;
+        }
+
+        .protocol-section:nth-child(3) {
+            border-top-color: #f39c12;
+        }
+
+        .protocol-section:nth-child(4) {
+            border-top-color: #3498db;
+        }
+
+        .protocol-section h4 {
+            color: #2c3e50;
+            margin-bottom: 15px;
+            font-size: 1.1em;
+        }
+
+        .protocol-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .protocol-item {
+            background: white;
+            padding: 12px 15px;
+            border-radius: 6px;
+            border-left: 3px solid #ecf0f1;
+            transition: all 0.3s ease;
+        }
+
+        .protocol-item:hover {
+            border-left-color: #3498db;
+            transform: translateX(3px);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        .protocol-item strong {
+            color: #2c3e50;
+        }
+
+        /* Clickable Files */
+        .clickable-file {
+            cursor: pointer;
+            transition: all 0.3s ease;
+            padding: 2px 4px;
+            border-radius: 3px;
+        }
+
+        .clickable-file:hover {
+            background: rgba(52, 152, 219, 0.2);
+            color: #2980b9;
+            transform: scale(1.05);
+        }
+
+        /* File Content Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-content {
+            background-color: #2d3748;
+            margin: 5% auto;
+            padding: 0;
+            border-radius: 12px;
+            width: 80%;
+            max-width: 800px;
+            max-height: 80vh;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .modal-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-header h3 {
+            margin: 0;
+            font-size: 1.3em;
+        }
+
+        .close {
+            color: white;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: color 0.3s ease;
+        }
+
+        .close:hover {
+            color: #f39c12;
+        }
+
+        .modal-body {
+            padding: 20px;
+            background: #2d3748;
+            color: #e2e8f0;
+            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+            font-size: 14px;
+            line-height: 1.6;
+            overflow-y: auto;
+            max-height: 60vh;
+        }
+
+        .code-block {
+            background: #1a202c;
+            border-radius: 8px;
+            padding: 20px;
+            border-left: 4px solid #3182ce;
+            overflow-x: auto;
+        }
+
+        .code-block pre {
+            margin: 0;
+            white-space: pre-wrap;
+        }
+
+        /* Syntax Highlighting */
+        .yaml-key { color: #63b3ed; }
+        .yaml-value { color: #68d391; }
+        .yaml-string { color: #fbb6ce; }
+        .yaml-number { color: #f6ad55; }
+        .yaml-comment { color: #a0aec0; font-style: italic; }
+
+        /* Machine Details Section */
+        .machine-details {
+            margin-top: 25px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.8);
+            border-radius: 12px;
+            border-top: 3px solid;
+        }
+
+        .machine1 .machine-details {
+            border-top-color: #3498db;
+        }
+
+        .machine2 .machine-details {
+            border-top-color: #2ecc71;
+        }
+
+        .machine3 .machine-details {
+            border-top-color: #e74c3c;
+        }
+
+        .machine-details h4 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+            font-size: 1.2em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .component-detail {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: white;
+            border-radius: 8px;
+            border-left: 4px solid #ecf0f1;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+            transition: all 0.3s ease;
+        }
+
+        .component-detail:hover {
+            transform: translateX(5px);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .machine1 .component-detail {
+            border-left-color: #3498db;
+        }
+
+        .machine2 .component-detail {
+            border-left-color: #2ecc71;
+        }
+
+        .machine3 .component-detail {
+            border-left-color: #e74c3c;
+        }
+
+        .component-detail h5 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .component-detail p {
+            margin: 8px 0;
+            color: #5a6c7d;
+            line-height: 1.6;
+        }
+
+        .component-detail strong {
+            color: #34495e;
+        }
+
+        .dep-tag {
+            display: inline-block;
+            background: rgba(52, 152, 219, 0.15);
+            color: #3498db;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 0.85em;
+            margin: 2px;
+            border: 1px solid rgba(52, 152, 219, 0.3);
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🏗️ <span class="highlight-text">Kubernetes CI/CD GitOps Architecture</span></h1>
+            <p>Complete Infrastructure with Communication Flow & GitOps Structure</p>
+        </div>
+
+        <div class="architecture-main">
+            <!-- Machines Section -->
+            <div class="machines-section">
+                <h2 class="section-title">🖥️ Infrastructure Machines</h2>
+                
+                <div class="connections-overlay">
+                    <!-- Connection lines removed for cleaner view -->
+                </div>
+
+                <!-- Flow Labels removed for cleaner teaching experience -->
+
+                <!-- Machine 1: Master Node -->
+                <div class="machine-box machine1">
+                    <div class="machine-title">🎯 Machine 1: Control Plane (Master Node)</div>
+                    <div class="component-list">
+                        <div class="component-mini">
+                            <span class="component-name">API Server</span>
+                            <span class="component-port">6443</span>
+                        </div>
+                        <div class="component-mini">
+                            <span class="component-name">etcd</span>
+                            <span class="component-port">2379,2380</span>
+                        </div>
+                        <div class="component-mini">
+                            <span class="component-name">Controller Mgr</span>
+                            <span class="component-port">10257</span>
+                        </div>
+                        <div class="component-mini">
+                            <span class="component-name">Scheduler</span>
+                            <span class="component-port">10259</span>
+                        </div>
+                        <div class="component-mini">
+                            <span class="component-name">ArgoCD</span>
+                            <span class="component-port">8080</span>
+                        </div>
+                        <div class="component-mini">
+                            <span class="component-name">Grafana</span>
+                            <span class="component-port">3000</span>
+                        </div>
+                        <div class="component-mini">
+                            <span class="component-name">Prometheus</span>
+                            <span class="component-port">9090</span>
+                        </div>
+                        <div class="component-mini">
+                            <span class="component-name">Loki</span>
+                            <span class="component-port">3100</span>
+                        </div>
+                    </div>
+                    
+                    <!-- Component Details for Machine 1 -->
+                    <div class="machine-details">
+                        <h4>🎯 Component Details & Dependencies</h4>
+                        
+                        <div class="component-detail">
+                            <h5>🎯 API Server (Port 6443)</h5>
+                            <p><strong>Origin:</strong> Kubernetes Control Plane Core Component</p>
+                            <p><strong>Function:</strong> หัวใจหลักของ Kubernetes - รับ REST API requests จาก kubectl, kubelet, validate และ authenticate ทุก requests แล้วเขียนข้อมูลลง etcd</p>
+                            <p><strong>Dependencies:</strong> <span class="dep-tag">etcd</span> (backend database), <span class="dep-tag">TLS Certificates</span> (secure communication)</p>
+                        </div>
+                        
+                        <div class="component-detail">
+                            <h5>🗄️ etcd (Port 2379, 2380)</h5>
+                            <p><strong>Origin:</strong> CoreOS Distributed Key-Value Store</p>
+                            <p><strong>Function:</strong> เก็บทุกข้อมูลของ cluster state, secrets, configuration ด้วย Raft consensus algorithm</p>
+                            <p><strong>Dependencies:</strong> <span class="dep-tag">API Server</span> (primary client), <span class="dep-tag">Persistent Storage</span> (data persistence)</p>
+                        </div>
+                        
+                        <div class="component-detail">
+                            <h5>🎮 Controller Manager (Port 10257)</h5>
+                            <p><strong>Origin:</strong> Kubernetes Control Plane Component</p>
+                            <p><strong>Function:</strong> รัน multiple controllers (Node, Replication, Endpoints Controllers) เพื่อทำให้ actual state ตรงกับ desired state</p>
+                            <p><strong>Dependencies:</strong> <span class="dep-tag">API Server</span> (watch events), <span class="dep-tag">Cloud Provider APIs</span> (cloud operations)</p>
+                        </div>
+                        
+                        <div class="component-detail">
+                            <h5>📅 Scheduler (Port 10259)</h5>
+                            <p><strong>Origin:</strong> Kubernetes Control Plane Component</p>
+                            <p><strong>Function:</strong> ตัดสินใจว่า Pod ใหม่ควรรันบน Node ไหน โดยพิจารณา resource requirements และ constraints</p>
+                            <p><strong>Dependencies:</strong> <span class="dep-tag">API Server</span> (receive pods), <span class="dep-tag">Node Status</span> (resource availability)</p>
+                        </div>
+                        
+                        <div class="component-detail">
+                            <h5>🔄 ArgoCD (Port 8080)</h5>
+                            <p><strong>Origin:</strong> CNCF Graduated Project for GitOps</p>
+                            <p><strong>Function:</strong> GitOps tool ที่ sync applications จาก Git repositories ไปยัง Kubernetes cluster และ detect configuration drift</p>
+                            <p><strong>Dependencies:</strong> <span class="dep-tag">Git Repositories</span> (source of truth), <span class="dep-tag">Kubernetes API</span> (deploy apps), <span class="dep-tag">Helm</span> (templating)</p>
+                        </div>
+                        
+                        <div class="component-detail">
+                            <h5>📊 Prometheus (Port 9090)</h5>
+                            <p><strong>Origin:</strong> CNCF Graduated Project for Monitoring</p>
+                            <p><strong>Function:</strong> Time-series database ที่ scrape metrics จาก targets และมี PromQL สำหรับ query data</p>
+                            <p><strong>Dependencies:</strong> <span class="dep-tag">Node Exporter</span> (system metrics), <span class="dep-tag">Application Metrics</span> (custom metrics), <span class="dep-tag">Kubernetes API</span> (service discovery)</p>
+                        </div>
+                        
+                        <div class="component-detail">
+                            <h5>📊 Grafana (Port 3000)</h5>
+                            <p><strong>Origin:</strong> Grafana Labs Visualization Platform</p>
+                            <p><strong>Function:</strong> สร้าง dashboards และ visualize metrics จาก Prometheus และ logs จาก Loki</p>
+                            <p><strong>Dependencies:</strong> <span class="dep-tag">Prometheus</span> (metrics data), <span class="dep-tag">Loki</span> (logs data)</p>
+                        </div>
+                        
+                        <div class="component-detail">
+                            <h5>📝 Loki (Port 3100)</h5>
+                            <p><strong>Origin:</strong> Grafana Labs - Prometheus-inspired Log Aggregation</p>
+                            <p><strong>Function:</strong> Log aggregation system ที่ index เฉพาะ metadata และมี LogQL สำหรับ query logs</p>
+                            <p><strong>Dependencies:</strong> <span class="dep-tag">Promtail</span> (log shipping agent), <span class="dep-tag">Object Storage</span> (log storage)</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Machine 2: Worker Node -->
+                <div class="machine-box machine2">
+                    <div class="machine-title">⚙️ Machine 2: Data Plane (Worker Node)</div>
+                    <div class="component-list">
+                        <div class="component-mini">
+                            <span class="component-name">Kubelet</span>
+                            <span class="component-port">10250</span>
+                        </div>
+                        <div class="component-mini">
+                            <span class="component-name">Kube-proxy</span>
+                            <span class="component-port">10256</span>
+                        </div>
+                        <div class="component-mini">
+                            <span class="component-name">Container Runtime</span>
+                            <span class="component-port">-</span>
+                        </div>
+                        <div class="component-mini">
+                            <span class="component-name">App Pods</span>
+                            <span class="component-port">Dynamic</span>
+                        </div>
+                        <div class="component-mini">
+                            <span class="component-name">Ingress Ctrl</span>
+                            <span class="component-port">80,443</span>
+                        </div>
+                        <div class="component-mini">
+                            <span class="component-name">Node Exporter</span>
+                            <span class="component-port">9100</span>
+                        </div>
+                        <div class="component-mini">
+                            <span class="component-name">Promtail</span>
+                            <span class="component-port">9080</span>
+                        </div>
+                    </div>
+                    
+                    <!-- Component Details for Machine 2 -->
+                    <div class="machine-details">
+                        <h4>⚙️ Component Details & Dependencies</h4>
+                        
+                        <div class="component-detail">
+                            <h5>🔧 Kubelet (Port 10250)</h5>
+                            <p><strong>Origin:</strong> Kubernetes Node Component</p>
+                            <p><strong>Function:</strong> Primary node agent ที่รับ Pod specs จาก API Server และสั่ง Container Runtime ให้ start/stop containers</p>
+                            <p><strong>Dependencies:</strong> <span class="dep-tag">API Server</span> (receive instructions), <span class="dep-tag">Container Runtime</span> (container management), <span class="dep-tag">CNI Plugins</span> (networking)</p>
+                        </div>
+                        
+                        <div class="component-detail">
+                            <h5>🌐 Kube-proxy (Port 10256)</h5>
+                            <p><strong>Origin:</strong> Kubernetes Node Component</p>
+                            <p><strong>Function:</strong> Network proxy ที่ implement Kubernetes Service abstraction และ load balance traffic ไปยัง Pod endpoints</p>
+                            <p><strong>Dependencies:</strong> <span class="dep-tag">API Server</span> (watch Services), <span class="dep-tag">iptables/IPVS</span> (traffic routing), <span class="dep-tag">CNI</span> (network interface)</p>
+                        </div>
+                        
+                        <div class="component-detail">
+                            <h5>📦 Container Runtime (containerd)</h5>
+                            <p><strong>Origin:</strong> CNCF Container Runtime</p>
+                            <p><strong>Function:</strong> Low-level container runtime ที่ pull images, create/start containers ตาม Pod specifications</p>
+                            <p><strong>Dependencies:</strong> <span class="dep-tag">Kubelet</span> (container commands), <span class="dep-tag">Image Registry</span> (pull images), <span class="dep-tag">CNI Plugins</span> (networking)</p>
+                        </div>
+                        
+                        <div class="component-detail">
+                            <h5>🚀 Application Pods (Dynamic Ports)</h5>
+                            <p><strong>Origin:</strong> Kubernetes Workload Resource</p>
+                            <p><strong>Function:</strong> Running application containers ที่ serve business logic และ handle user requests</p>
+                            <p><strong>Dependencies:</strong> <span class="dep-tag">Container Images</span> (from Nexus), <span class="dep-tag">ConfigMaps/Secrets</span> (configuration), <span class="dep-tag">Services</span> (load balancing)</p>
+                        </div>
+                        
+                        <div class="component-detail">
+                            <h5>🚪 Ingress Controller (Port 80, 443)</h5>
+                            <p><strong>Origin:</strong> Kubernetes Networking (NGINX/Traefik)</p>
+                            <p><strong>Function:</strong> HTTP/HTTPS load balancer ที่ route external traffic ไปยัง Services และ handle SSL termination</p>
+                            <p><strong>Dependencies:</strong> <span class="dep-tag">Services</span> (backend targets), <span class="dep-tag">Ingress Resources</span> (routing rules), <span class="dep-tag">Cert-Manager</span> (SSL certificates)</p>
+                        </div>
+                        
+                        <div class="component-detail">
+                            <h5>📈 Node Exporter (Port 9100) - จาก Prometheus Ecosystem</h5>
+                            <p><strong>Origin:</strong> Prometheus Ecosystem Component</p>
+                            <p><strong>Function:</strong> Agent ที่ export system metrics (CPU, Memory, Disk, Network) ให้ Prometheus scrape</p>
+                            <p><strong>Dependencies:</strong> <span class="dep-tag">Prometheus Server</span> (scrapes metrics), <span class="dep-tag">Linux/Unix System</span> (read /proc, /sys), <span class="dep-tag">Network Access</span> (port 9100)</p>
+                        </div>
+                        
+                        <div class="component-detail">
+                            <h5>📤 Promtail (Port 9080) - จาก Loki Ecosystem</h5>
+                            <p><strong>Origin:</strong> Grafana Loki Ecosystem Component</p>
+                            <p><strong>Function:</strong> Log shipping agent ที่ collect logs จาก files และ ship ไปยัง Loki via HTTP</p>
+                            <p><strong>Dependencies:</strong> <span class="dep-tag">Loki Server</span> (log destination), <span class="dep-tag">Log Files</span> (application logs), <span class="dep-tag">Kubernetes API</span> (pod discovery)</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Machine 3: CI Hub -->
+                <div class="machine-box machine3">
+                    <div class="machine-title">🔧 Machine 3: CI Hub</div>
+                    <div class="component-list">
+                        <div class="component-mini">
+                            <span class="component-name">Jenkins</span>
+                            <span class="component-port">8080</span>
+                        </div>
+                        <div class="component-mini">
+                            <span class="component-name">SonarQube</span>
+                            <span class="component-port">9000</span>
+                        </div>
+                        <div class="component-mini">
+                            <span class="component-name">Nexus Registry</span>
+                            <span class="component-port">8081,8082</span>
+                        </div>
+                        <div class="component-mini">
+                            <span class="component-name">Trivy Scanner</span>
+                            <span class="component-port">-</span>
+                        </div>
+                        <div class="component-mini">
+                            <span class="component-name">Docker Engine</span>
+                            <span class="component-port">2376</span>
+                        </div>
+                    </div>
+                    
+                    <!-- Component Details for Machine 3 -->
+                    <div class="machine-details">
+                        <h4>🔧 Component Details & Dependencies</h4>
+                        
+                        <div class="component-detail">
+                            <h5>🔨 Jenkins (Port 8080)</h5>
+                            <p><strong>Origin:</strong> Hudson Project Fork - CI/CD Automation Server</p>
+                            <p><strong>Function:</strong> Execute build pipelines จาก Git webhooks, run tests, build Docker images และ integrate กับ external tools</p>
+                            <p><strong>Dependencies:</strong> <span class="dep-tag">Git Repositories</span> (source code), <span class="dep-tag">Docker Engine</span> (build images), <span class="dep-tag">SonarQube</span> (quality analysis), <span class="dep-tag">Nexus Registry</span> (push artifacts)</p>
+                        </div>
+                        
+                        <div class="component-detail">
+                            <h5>🔍 SonarQube (Port 9000)</h5>
+                            <p><strong>Origin:</strong> SonarSource - Code Quality Platform</p>
+                            <p><strong>Function:</strong> Static code analysis สำหรับ bugs, vulnerabilities, code coverage และ quality gates สำหรับ CI pipeline</p>
+                            <p><strong>Dependencies:</strong> <span class="dep-tag">Jenkins</span> (CI integration), <span class="dep-tag">Source Code</span> (analysis target), <span class="dep-tag">Built-in H2 Database</span> (internal storage)</p>
+                        </div>
+                        
+                        <div class="component-detail">
+                            <h5>📦 Nexus Repository (Port 8081, 8082)</h5>
+                            <p><strong>Origin:</strong> Sonatype Nexus - Universal Artifact Repository</p>
+                            <p><strong>Function:</strong> Docker Registry (8082) สำหรับ container images และ Artifact Repository (8081) สำหรับ software packages</p>
+                            <p><strong>Dependencies:</strong> <span class="dep-tag">Jenkins</span> (push artifacts), <span class="dep-tag">Kubernetes</span> (pull images), <span class="dep-tag">Persistent Storage</span> (artifact storage)</p>
+                        </div>
+                        
+                        <div class="component-detail">
+                            <h5>🛡️ Trivy Scanner</h5>
+                            <p><strong>Origin:</strong> Aqua Security - Vulnerability Scanner</p>
+                            <p><strong>Function:</strong> Security vulnerability scanner สำหรับ container images, check OS และ application dependencies</p>
+                            <p><strong>Dependencies:</strong> <span class="dep-tag">Jenkins</span> (CI integration), <span class="dep-tag">Docker Images</span> (scan targets), <span class="dep-tag">Vulnerability Database</span> (updated CVE data)</p>
+                        </div>
+                        
+                        <div class="component-detail">
+                            <h5>🐳 Docker Engine (Port 2376)</h5>
+                            <p><strong>Origin:</strong> Docker Inc. - Container Runtime</p>
+                            <p><strong>Function:</strong> Build container images จาก Dockerfiles, run containers และ push images ไปยัง registry</p>
+                            <p><strong>Dependencies:</strong> <span class="dep-tag">Jenkins</span> (build commands), <span class="dep-tag">Nexus Registry</span> (image destination), <span class="dep-tag">Linux Kernel</span> (container support)</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- GitOps Section -->
+            <div class="gitops-section">
+                <h2 class="section-title">📁 GitOps Repository Structure</h2>
+                
+                <div class="gitops-tree">
+                    <pre><span class="tree-folder">gitops-repo/</span>
+├── <span class="tree-folder">helm-charts/</span>
+│   ├── <span class="tree-folder">frontend-chart/</span>
+│   │   ├── <span class="tree-file clickable-file" data-file="chart" data-type="frontend">Chart.yaml</span>
+│   │   ├── <span class="tree-file clickable-file" data-file="values" data-type="frontend">values.yaml</span>
+│   │   └── <span class="tree-folder">templates/</span>
+│   │       ├── <span class="tree-file clickable-file" data-file="deployment" data-type="frontend">deployment.yaml</span>
+│   │       ├── <span class="tree-file clickable-file" data-file="service" data-type="frontend">service.yaml</span>
+│   │       └── <span class="tree-file clickable-file" data-file="ingress" data-type="frontend">ingress.yaml</span>
+│   │
+│   └── <span class="tree-folder">backend-chart/</span>
+│       ├── <span class="tree-file clickable-file" data-file="chart" data-type="backend">Chart.yaml</span>
+│       ├── <span class="tree-file clickable-file" data-file="values" data-type="backend">values.yaml</span>
+│       └── <span class="tree-folder">templates/</span>
+│           ├── <span class="tree-file clickable-file" data-file="deployment" data-type="backend">deployment.yaml</span>
+│           ├── <span class="tree-file clickable-file" data-file="service" data-type="backend">service.yaml</span>
+│           └── <span class="tree-file clickable-file" data-file="configmap" data-type="backend">configmap.yaml</span>
+│
+├── <span class="tree-folder">apps/</span>
+│   ├── <span class="tree-folder">frontend/</span>
+│   │   ├── <span class="tree-folder">app-a/</span>
+│   │   │   ├── <span class="tree-path clickable-file" data-file="values-env" data-env="dev" data-app="frontend-app-a">values.dev.yaml</span>
+│   │   │   ├── <span class="tree-path clickable-file" data-file="values-env" data-env="sit" data-app="frontend-app-a">values.sit.yaml</span>
+│   │   │   ├── <span class="tree-path clickable-file" data-file="values-env" data-env="uat" data-app="frontend-app-a">values.uat.yaml</span>
+│   │   │   └── <span class="tree-path clickable-file" data-file="values-env" data-env="prod" data-app="frontend-app-a">values.prod.yaml</span>
+│   │   │
+│   │   └── <span class="tree-folder">app-b/</span>
+│   │       ├── <span class="tree-path clickable-file" data-file="values-env" data-env="dev" data-app="frontend-app-b">values.dev.yaml</span>
+│   │       ├── <span class="tree-path clickable-file" data-file="values-env" data-env="sit" data-app="frontend-app-b">values.sit.yaml</span>
+│   │       ├── <span class="tree-path clickable-file" data-file="values-env" data-env="uat" data-app="frontend-app-b">values.uat.yaml</span>
+│   │       └── <span class="tree-path clickable-file" data-file="values-env" data-env="prod" data-app="frontend-app-b">values.prod.yaml</span>
+│   │
+│   └── <span class="tree-folder">backend/</span>
+│       ├── <span class="tree-folder">api-a/</span>
+│       │   ├── <span class="tree-path clickable-file" data-file="values-env" data-env="dev" data-app="backend-api-a">values.dev.yaml</span>
+│       │   ├── <span class="tree-path clickable-file" data-file="values-env" data-env="sit" data-app="backend-api-a">values.sit.yaml</span>
+│       │   ├── <span class="tree-path clickable-file" data-file="values-env" data-env="uat" data-app="backend-api-a">values.uat.yaml</span>
+│       │   └── <span class="tree-path clickable-file" data-file="values-env" data-env="prod" data-app="backend-api-a">values.prod.yaml</span>
+│       │
+│       └── <span class="tree-folder">api-b/</span>
+│           ├── <span class="tree-path clickable-file" data-file="values-env" data-env="dev" data-app="backend-api-b">values.dev.yaml</span>
+│           ├── <span class="tree-path clickable-file" data-file="values-env" data-env="sit" data-app="backend-api-b">values.sit.yaml</span>
+│           ├── <span class="tree-path clickable-file" data-file="values-env" data-env="uat" data-app="backend-api-b">values.uat.yaml</span>
+│           └── <span class="tree-path clickable-file" data-file="values-env" data-env="prod" data-app="backend-api-b">values.prod.yaml</span>
+│
+└── <span class="tree-folder">argocd-apps/</span>
+    ├── <span class="tree-file clickable-file" data-file="argocd-app" data-app="frontend-app-a">frontend-app-a.yaml</span>
+    ├── <span class="tree-file clickable-file" data-file="argocd-app" data-app="frontend-app-b">frontend-app-b.yaml</span>
+    ├── <span class="tree-file clickable-file" data-file="argocd-app" data-app="backend-api-a">backend-api-a.yaml</span>
+    └── <span class="tree-file clickable-file" data-file="argocd-app" data-app="backend-api-b">backend-api-b.yaml</span></pre>
+                </div>
+
+                <div style="margin-top: 20px; padding: 15px; background: #e3f2fd; border-radius: 8px; border-left: 4px solid #2196f3;">
+                    <h4 style="color: #1976d2; margin-bottom: 10px;">📋 GitOps Flow Explanation:</h4>
+                    <ul style="color: #424242; line-height: 1.6;">
+                        <li><strong>helm-charts/</strong> - Reusable Helm chart templates</li>
+                        <li><strong>apps/</strong> - Environment-specific values files</li>
+                        <li><strong>argocd-apps/</strong> - ArgoCD Application definitions</li>
+                        <li><strong>Multi-Environment</strong> - dev, sit, uat, prod separation</li>
+                        <li><strong>SonarQube</strong> - Uses built-in H2 database for simplicity</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- Flow Steps -->
+        <!-- Removed flow steps section for cleaner view -->
+
+        <!-- Detailed Flow Explanations -->
+        <div class="flow-details">
+            <h2 class="section-title">🔄 Detailed Communication Flows</h2>
+            
+            <div class="flow-explanation-grid">
+                <!-- CI Hub Flow -->
+                <div class="flow-explanation ci-flow">
+                    <h3>🔧 Machine 3: CI Hub Flow</h3>
+                    <div class="flow-content">
+                        <h4>Jenkins CI Pipeline Process:</h4>
+                        <div class="pipeline-steps">
+                            <div class="pipeline-step">
+                                <span class="step-icon">1️⃣</span>
+                                <div class="step-content">
+                                    <strong>Git Webhook Trigger</strong><br>
+                                    Developer pushes code → Git sends webhook to Jenkins:8080
+                                </div>
+                            </div>
+                            <div class="pipeline-step">
+                                <span class="step-icon">2️⃣</span>
+                                <div class="step-content">
+                                    <strong>Code Quality Analysis</strong><br>
+                                    Jenkins → SonarQube:9000 (Static analysis, Quality gates)
+                                </div>
+                            </div>
+                            <div class="pipeline-step">
+                                <span class="step-icon">3️⃣</span>
+                                <div class="step-content">
+                                    <strong>Build & Test</strong><br>
+                                    Compile code, Run unit tests, Generate artifacts
+                                </div>
+                            </div>
+                            <div class="pipeline-step">
+                                <span class="step-icon">4️⃣</span>
+                                <div class="step-content">
+                                    <strong>Security Scanning</strong><br>
+                                    Trivy scans Docker image for vulnerabilities
+                                </div>
+                            </div>
+                            <div class="pipeline-step">
+                                <span class="step-icon">5️⃣</span>
+                                <div class="step-content">
+                                    <strong>Push to Registry</strong><br>
+                                    docker push nexus:8082/myapp:${BUILD_NUMBER}
+                                </div>
+                            </div>
+                            <div class="pipeline-step">
+                                <span class="step-icon">6️⃣</span>
+                                <div class="step-content">
+                                    <strong>GitOps Update</strong><br>
+                                    Update values.yaml with new image tag → Push to GitOps repo
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Control Plane Flow -->
+                <div class="flow-explanation control-flow">
+                    <h3>🎯 Machine 1: Control Plane Flow</h3>
+                    <div class="flow-content">
+                        <h4>ArgoCD GitOps Process:</h4>
+                        <div class="pipeline-steps">
+                            <div class="pipeline-step">
+                                <span class="step-icon">🔍</span>
+                                <div class="step-content">
+                                    <strong>Git Repository Sync</strong><br>
+                                    ArgoCD:8080 monitors GitOps repo every 3 minutes
+                                </div>
+                            </div>
+                            <div class="pipeline-step">
+                                <span class="step-icon">📊</span>
+                                <div class="step-content">
+                                    <strong>Drift Detection</strong><br>
+                                    Compare desired state (Git) vs actual state (K8s)
+                                </div>
+                            </div>
+                            <div class="pipeline-step">
+                                <span class="step-icon">🚀</span>
+                                <div class="step-content">
+                                    <strong>Auto Deployment</strong><br>
+                                    ArgoCD → API Server:6443 → Deploy to Worker Nodes
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <h4>Monitoring Stack:</h4>
+                        <div class="pipeline-steps">
+                            <div class="pipeline-step">
+                                <span class="step-icon">📈</span>
+                                <div class="step-content">
+                                    <strong>Metrics Collection</strong><br>
+                                    Prometheus:9090 scrapes metrics from Worker Nodes
+                                </div>
+                            </div>
+                            <div class="pipeline-step">
+                                <span class="step-icon">📋</span>
+                                <div class="step-content">
+                                    <strong>Log Aggregation</strong><br>
+                                    Promtail → Loki:3100 (Centralized logging)
+                                </div>
+                            </div>
+                            <div class="pipeline-step">
+                                <span class="step-icon">📊</span>
+                                <div class="step-content">
+                                    <strong>Visualization</strong><br>
+                                    Grafana:3000 queries Prometheus + Loki for dashboards
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Worker Node Flow -->
+                <div class="flow-explanation worker-flow">
+                    <h3>⚙️ Machine 2: Worker Node Flow</h3>
+                    <div class="flow-content">
+                        <h4>Application Runtime:</h4>
+                        <div class="pipeline-steps">
+                            <div class="pipeline-step">
+                                <span class="step-icon">📦</span>
+                                <div class="step-content">
+                                    <strong>Pod Deployment</strong><br>
+                                    Kubelet:10250 receives pods from API Server
+                                </div>
+                            </div>
+                            <div class="pipeline-step">
+                                <span class="step-icon">🔄</span>
+                                <div class="step-content">
+                                    <strong>Container Management</strong><br>
+                                    containerd pulls images from Nexus:8082
+                                </div>
+                            </div>
+                            <div class="pipeline-step">
+                                <span class="step-icon">🌐</span>
+                                <div class="step-content">
+                                    <strong>Network Routing</strong><br>
+                                    Kube-proxy:10256 manages iptables rules
+                                </div>
+                            </div>
+                            <div class="pipeline-step">
+                                <span class="step-icon">🚪</span>
+                                <div class="step-content">
+                                    <strong>External Access</strong><br>
+                                    Ingress Controller:80,443 → Application Pods
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <h4>Monitoring Agents:</h4>
+                        <div class="pipeline-steps">
+                            <div class="pipeline-step">
+                                <span class="step-icon">📊</span>
+                                <div class="step-content">
+                                    <strong>Node Metrics</strong><br>
+                                    Node Exporter:9100 → Prometheus (CPU, Memory, Disk)
+                                </div>
+                            </div>
+                            <div class="pipeline-step">
+                                <span class="step-icon">📝</span>
+                                <div class="step-content">
+                                    <strong>Log Shipping</strong><br>
+                                    Promtail:9080 → Loki (Application + System logs)
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Communication Protocol Details -->
+        <div class="protocol-details">
+            <h2 class="section-title">🔗 Communication Protocols & Ports</h2>
+            
+            <div class="protocol-grid">
+                <div class="protocol-section">
+                    <h4>🔴 CI Flow Communications</h4>
+                    <div class="protocol-list">
+                        <div class="protocol-item">
+                            <strong>Git → Jenkins:</strong> HTTP Webhook (Port 8080)
+                        </div>
+                        <div class="protocol-item">
+                            <strong>Jenkins → SonarQube:</strong> HTTP API (Port 9000)
+                        </div>
+                        <div class="protocol-item">
+                            <strong>Jenkins → Nexus:</strong> Docker Registry API (Port 8082)
+                        </div>
+                        <div class="protocol-item">
+                            <strong>Jenkins → GitOps Repo:</strong> Git Push SSH/HTTPS (Update values.yaml)
+                        </div>
+                        <div class="protocol-item">
+                            <strong>Jenkins → GitOps:</strong> Git Push SSH/HTTPS
+                        </div>
+                    </div>
+                </div>
+
+                <div class="protocol-section">
+                    <h4>🟢 CD Flow Communications</h4>
+                    <div class="protocol-list">
+                        <div class="protocol-item">
+                            <strong>ArgoCD → GitOps Repo:</strong> Git Pull SSH/HTTPS
+                        </div>
+                        <div class="protocol-item">
+                            <strong>ArgoCD → K8s API:</strong> HTTPS (Port 6443)
+                        </div>
+                        <div class="protocol-item">
+                            <strong>API Server → Kubelet:</strong> HTTPS (Port 10250)
+                        </div>
+                        <div class="protocol-item">
+                            <strong>Kubelet → Container Runtime:</strong> gRPC
+                        </div>
+                        <div class="protocol-item">
+                            <strong>Kubelet → Nexus:</strong> Docker Pull HTTPS (Port 8082)
+                        </div>
+                    </div>
+                </div>
+
+                <div class="protocol-section">
+                    <h4>🟡 Monitoring Communications</h4>
+                    <div class="protocol-list">
+                        <div class="protocol-item">
+                            <strong>Prometheus → Node Exporter:</strong> HTTP (Port 9100)
+                        </div>
+                        <div class="protocol-item">
+                            <strong>Prometheus → Application Metrics:</strong> HTTP (Various ports)
+                        </div>
+                        <div class="protocol-item">
+                            <strong>Promtail → Loki:</strong> HTTP (Port 3100)
+                        </div>
+                        <div class="protocol-item">
+                            <strong>Grafana → Prometheus:</strong> HTTP (Port 9090)
+                        </div>
+                        <div class="protocol-item">
+                            <strong>Grafana → Loki:</strong> HTTP (Port 3100)
+                        </div>
+                    </div>
+                </div>
+
+                <div class="protocol-section">
+                    <h4>🔵 User Access Flow</h4>
+                    <div class="protocol-list">
+                        <div class="protocol-item">
+                            <strong>Users → Ingress:</strong> HTTP/HTTPS (Port 80/443)
+                        </div>
+                        <div class="protocol-item">
+                            <strong>Ingress → Application Pods:</strong> HTTP (ClusterIP)
+                        </div>
+                        <div class="protocol-item">
+                            <strong>Users → Grafana:</strong> HTTP (Port 3000)
+                        </div>
+                        <div class="protocol-item">
+                            <strong>Users → ArgoCD UI:</strong> HTTP (Port 8080)
+                        </div>
+                        <div class="protocol-item">
+                            <strong>Admins → Jenkins UI:</strong> HTTP (Port 8080)
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- File Content Modal -->
+        <div id="fileModal" class="modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3 id="modalTitle">File Content</h3>
+                    <span class="close">&times;</span>
+                </div>
+                <div class="modal-body">
+                    <div class="code-block">
+                        <pre id="fileContent"></pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Component detailed information
+        const componentInfo = {
+            'api-server': {
+                title: '🎯 Kubernetes API Server',
+                icon: '🎯',
+                origin: 'Kubernetes Control Plane Core Component',
+                description: 'เป็นหัวใจหลักของ Kubernetes Control Plane ทำหน้าที่เป็นประตูหลักในการสื่อสารกับ cluster',
+                sections: [
+                    {
+                        title: '📋 หน้าที่หลัก',
+                        content: [
+                            'รับและประมวลผล REST API requests จาก kubectl, kubelet, และ components อื่นๆ',
+                            'Validate และ authenticate ทุก requests ที่เข้ามา',
+                            'อ่านและเขียนข้อมูลไปยัง etcd datastore',
+                            'ส่ง notifications เมื่อมีการเปลี่ยนแปลง cluster state'
+                        ]
+                    },
+                    {
+                        title: '🔗 Dependencies',
+                        content: [
+                            '<span class="dependency-tag">etcd</span> - เป็น backend database สำหรับเก็บ cluster state',
+                            '<span class="dependency-tag">Controller Manager</span> - รับ events จาก API Server',
+                            '<span class="dependency-tag">Scheduler</span> - query API Server เพื่อหา available nodes'
+                        ]
+                    },
+                    {
+                        title: '🚪 Ports & Protocols',
+                        content: [
+                            '<span class="port-badge">6443</span> HTTPS - Main API endpoint สำหรับ external clients',
+                            'รองรับ REST API, WebSocket, และ Server-Sent Events',
+                            'ใช้ TLS certificates สำหรับ secure communication'
+                        ]
+                    }
+                ],
+                warning: {
+                    title: '⚠️ Critical Notes',
+                    content: 'API Server เป็น single point of failure - หาก API Server down ทั้ง cluster จะไม่สามารถรับ commands ใหม่ได้'
+                }
+            },
+            'etcd': {
+                title: '🗄️ etcd Database',
+                icon: '🗄️',
+                origin: 'CoreOS Distributed Key-Value Store',
+                description: 'เป็น distributed key-value database ที่เก็บทุกข้อมูลของ Kubernetes cluster state',
+                sections: [
+                    {
+                        title: '📋 หน้าที่หลัก',
+                        content: [
+                            'เก็บ cluster configuration, secrets, และ metadata ทั้งหมด',
+                            'รักษา consistency ของข้อมูลด้วย Raft consensus algorithm',
+                            'ให้บริการ watch API สำหรับ real-time notifications',
+                            'รองรับ backup และ restore operations'
+                        ]
+                    },
+                    {
+                        title: '🔗 Dependencies',
+                        content: [
+                            '<span class="dependency-tag">API Server</span> - เป็น client หลักที่เข้าถึง etcd',
+                            '<span class="dependency-tag">TLS Certificates</span> - สำหรับ secure communication',
+                            '<span class="dependency-tag">Persistent Storage</span> - สำหรับเก็บข้อมูล'
+                        ]
+                    },
+                    {
+                        title: '🚪 Ports & Protocols',
+                        content: [
+                            '<span class="port-badge">2379</span> - Client communication port',
+                            '<span class="port-badge">2380</span> - Peer communication port สำหรับ cluster members',
+                            'ใช้ HTTP/2 gRPC protocol สำหรับ client communication'
+                        ]
+                    }
+                ],
+                warning: {
+                    title: '⚠️ Critical Notes',
+                    content: 'etcd เป็น brain ของ cluster - data loss ใน etcd หมายถึง cluster state หายหมด ต้องทำ backup เป็นประจำ'
+                }
+            },
+            'controller-mgr': {
+                title: '🎮 Controller Manager',
+                icon: '🎮',
+                origin: 'Kubernetes Control Plane Component',
+                description: 'รัน multiple controllers ที่ทำหน้าที่ watch cluster state และทำให้ actual state ตรงกับ desired state',
+                sections: [
+                    {
+                        title: '📋 Controllers ภายใน',
+                        content: [
+                            'Node Controller - monitor node health และ manage node lifecycle',
+                            'Replication Controller - รักษาจำนวน pods ตาม desired replicas',
+                            'Endpoints Controller - populate endpoints objects สำหรับ services',
+                            'Service Account & Token Controllers - manage default accounts และ API access tokens'
+                        ]
+                    },
+                    {
+                        title: '🔗 Dependencies',
+                        content: [
+                            '<span class="dependency-tag">API Server</span> - watch events และ update cluster state',
+                            '<span class="dependency-tag">etcd</span> - อ่านและเขียน desired state',
+                            '<span class="dependency-tag">Cloud Provider APIs</span> - สำหรับ cloud-specific operations'
+                        ]
+                    },
+                    {
+                        title: '🚪 Ports & Protocols',
+                        content: [
+                            '<span class="port-badge">10257</span> - Health check และ metrics endpoint',
+                            'ใช้ HTTPS เพื่อสื่อสารกับ API Server',
+                            'Expose Prometheus metrics สำหรับ monitoring'
+                        ]
+                    }
+                ]
+            },
+            'scheduler': {
+                title: '📅 Kubernetes Scheduler',
+                icon: '📅',
+                origin: 'Kubernetes Control Plane Component',
+                description: 'ตัดสินใจว่า Pod ใหม่ควรจะ run บน Node ไหน โดยพิจารณา resource requirements และ constraints',
+                sections: [
+                    {
+                        title: '📋 Scheduling Process',
+                        content: [
+                            'Filtering - หา nodes ที่เป็นไปได้ตาม Pod requirements',
+                            'Scoring - ให้คะแนน nodes ตาม priority functions',
+                            'Binding - assign Pod ไปยัง node ที่ได้คะแนนสูงสุด',
+                            'รองรับ custom schedulers และ scheduling policies'
+                        ]
+                    },
+                    {
+                        title: '🔗 Dependencies',
+                        content: [
+                            '<span class="dependency-tag">API Server</span> - รับ unscheduled pods และ update scheduling decisions',
+                            '<span class="dependency-tag">Node Status</span> - ต้องรู้ resource availability ของแต่ละ node',
+                            '<span class="dependency-tag">Pod Specifications</span> - อ่าน resource requests และ constraints'
+                        ]
+                    },
+                    {
+                        title: '🚪 Ports & Protocols',
+                        content: [
+                            '<span class="port-badge">10259</span> - Health check และ metrics endpoint',
+                            'สื่อสารกับ API Server ผ่าน HTTPS',
+                            'Expose scheduling metrics สำหรับ monitoring'
+                        ]
+                    }
+                ]
+            },
+            'argocd': {
+                title: '🔄 ArgoCD GitOps',
+                icon: '🔄',
+                origin: 'CNCF Graduated Project for GitOps',
+                description: 'GitOps continuous delivery tool สำหรับ Kubernetes ที่ใช้ Git repositories เป็น source of truth',
+                sections: [
+                    {
+                        title: '📋 GitOps Functions',
+                        content: [
+                            'Monitor Git repositories สำหรับ application definitions',
+                            'Sync application state จาก Git ไปยัง Kubernetes cluster',
+                            'Detect configuration drift และ auto-heal',
+                            'Web UI สำหรับ visualize และ manage deployments'
+                        ]
+                    },
+                    {
+                        title: '🔗 Dependencies',
+                        content: [
+                            '<span class="dependency-tag">Kubernetes API</span> - deploy applications ไปยัง cluster',
+                            '<span class="dependency-tag">Git Repositories</span> - source of truth สำหรับ configurations',
+                            '<span class="dependency-tag">Helm/Kustomize</span> - templating tools สำหรับ manifests',
+                            '<span class="dependency-tag">RBAC</span> - permissions สำหรับ cluster access'
+                        ]
+                    },
+                    {
+                        title: '🚪 Ports & Protocols',
+                        content: [
+                            '<span class="port-badge">8080</span> - Web UI และ API server',
+                            'Git over HTTPS/SSH สำหรับ repository access',
+                            'Kubernetes API ผ่าน HTTPS'
+                        ]
+                    }
+                ]
+            },
+            'prometheus': {
+                title: '📊 Prometheus Monitoring',
+                icon: '📊',
+                origin: 'CNCF Graduated Project for Monitoring',
+                description: 'Time-series database และ monitoring system ที่ collect metrics จาก various sources',
+                sections: [
+                    {
+                        title: '📋 Monitoring Functions',
+                        content: [
+                            'Scrape metrics จาก targets ตาม configured intervals',
+                            'Store time-series data ใน built-in TSDB',
+                            'PromQL query language สำหรับ data analysis',
+                            'Alerting rules และ integration กับ Alertmanager'
+                        ]
+                    },
+                    {
+                        title: '🔗 Dependencies',
+                        content: [
+                            '<span class="dependency-tag">Node Exporter</span> - system metrics จาก worker nodes',
+                            '<span class="dependency-tag">Application Metrics</span> - custom metrics จาก applications',
+                            '<span class="dependency-tag">Kubernetes API</span> - service discovery',
+                            '<span class="dependency-tag">Grafana</span> - visualization frontend'
+                        ]
+                    },
+                    {
+                        title: '🚪 Ports & Protocols',
+                        content: [
+                            '<span class="port-badge">9090</span> - Web UI และ HTTP API',
+                            'HTTP pull model สำหรับ scraping metrics',
+                            'Prometheus exposition format'
+                        ]
+                    }
+                ]
+            },
+            'node-exporter': {
+                title: '📈 Node Exporter (จาก Prometheus)',
+                icon: '📈',
+                origin: 'Prometheus Ecosystem Component',
+                description: 'Agent ที่ติดตั้งบน worker nodes เพื่อ export system metrics ให้ Prometheus scrape',
+                sections: [
+                    {
+                        title: '📋 Metrics Collection',
+                        content: [
+                            'CPU usage, load average, และ CPU temperature',
+                            'Memory usage, swap usage, และ memory pressure',
+                            'Disk I/O, disk space, และ filesystem metrics',
+                            'Network interface statistics และ network connections'
+                        ]
+                    },
+                    {
+                        title: '🔗 Dependencies',
+                        content: [
+                            '<span class="dependency-tag">Prometheus Server</span> - scrapes metrics จาก Node Exporter',
+                            '<span class="dependency-tag">Linux/Unix System</span> - อ่าน system information จาก /proc, /sys',
+                            '<span class="dependency-tag">Network Access</span> - ต้องให้ Prometheus เข้าถึง port 9100 ได้'
+                        ]
+                    },
+                    {
+                        title: '🚪 Ports & Protocols',
+                        content: [
+                            '<span class="port-badge">9100</span> - HTTP metrics endpoint',
+                            'Prometheus text exposition format',
+                            'HTTP GET requests จาก Prometheus server'
+                        ]
+                    }
+                ]
+            }
+        };
+
+        // Show component information
+        function showComponentInfo(componentKey) {
+            const info = componentInfo[componentKey];
+            if (!info) return;
+
+            const modal = document.getElementById('componentInfoModal');
+            const title = document.getElementById('componentTitle');
+            const body = document.getElementById('componentInfoBody');
+
+            title.innerHTML = `${info.icon} ${info.title}`;
+            
+            let bodyContent = `
+                <div class="info-section">
+                    <h4>🎯 ที่มาและหน้าที่</h4>
+                    <p><strong>Origin:</strong> ${info.origin}</p>
+                    <p>${info.description}</p>
+                </div>
+            `;
+
+            info.sections.forEach(section => {
+                bodyContent += `
+                    <div class="info-section">
+                        <h4>${section.title}</h4>
+                        <ul>
+                            ${section.content.map(item => `<li>${item}</li>`).join('')}
+                        </ul>
+                    </div>
+                `;
+            });
+
+            if (info.warning) {
+                bodyContent += `
+                    <div class="warning-box">
+                        <h5>${info.warning.title}</h5>
+                        <p>${info.warning.content}</p>
+                    </div>
+                `;
+            }
+
+            body.innerHTML = bodyContent;
+            modal.style.display = 'block';
+        }
+
+        // File content examples (existing code)
+        const fileExamples = {
+            'chart-frontend': {
+                title: 'Frontend Chart.yaml',
+                content: `<span class="yaml-key">apiVersion:</span> <span class="yaml-string">v2</span>
+<span class="yaml-key">name:</span> <span class="yaml-string">frontend-chart</span>
+<span class="yaml-key">description:</span> <span class="yaml-string">A Helm chart for Frontend Application</span>
+<span class="yaml-key">type:</span> <span class="yaml-string">application</span>
+<span class="yaml-key">version:</span> <span class="yaml-string">0.1.0</span>
+<span class="yaml-key">appVersion:</span> <span class="yaml-string">"1.0.0"</span>
+
+<span class="yaml-key">dependencies:</span>
+  - <span class="yaml-key">name:</span> <span class="yaml-string">common</span>
+    <span class="yaml-key">version:</span> <span class="yaml-string">1.x.x</span>
+    <span class="yaml-key">repository:</span> <span class="yaml-string">https://charts.bitnami.com/bitnami</span>`
+            },
+            'chart-backend': {
+                title: 'Backend Chart.yaml',
+                content: `<span class="yaml-key">apiVersion:</span> <span class="yaml-string">v2</span>
+<span class="yaml-key">name:</span> <span class="yaml-string">backend-chart</span>
+<span class="yaml-key">description:</span> <span class="yaml-string">A Helm chart for Backend API</span>
+<span class="yaml-key">type:</span> <span class="yaml-string">application</span>
+<span class="yaml-key">version:</span> <span class="yaml-string">0.1.0</span>
+<span class="yaml-key">appVersion:</span> <span class="yaml-string">"1.0.0"</span>
+
+<span class="yaml-key">dependencies:</span>
+  - <span class="yaml-key">name:</span> <span class="yaml-string">postgresql</span>
+    <span class="yaml-key">version:</span> <span class="yaml-string">11.x.x</span>
+    <span class="yaml-key">repository:</span> <span class="yaml-string">https://charts.bitnami.com/bitnami</span>`
+            },
+            'values-frontend': {
+                title: 'Frontend values.yaml (Default)',
+                content: `<span class="yaml-comment"># Default values for frontend-chart</span>
+<span class="yaml-key">replicaCount:</span> <span class="yaml-number">2</span>
+
+<span class="yaml-key">image:</span>
+  <span class="yaml-key">repository:</span> <span class="yaml-string">nexus:8082/frontend-app</span>
+  <span class="yaml-key">pullPolicy:</span> <span class="yaml-string">IfNotPresent</span>
+  <span class="yaml-key">tag:</span> <span class="yaml-string">""</span> <span class="yaml-comment"># Overridden by environment values</span>
+
+<span class="yaml-key">service:</span>
+  <span class="yaml-key">type:</span> <span class="yaml-string">ClusterIP</span>
+  <span class="yaml-key">port:</span> <span class="yaml-number">80</span>
+  <span class="yaml-key">targetPort:</span> <span class="yaml-number">3000</span>
+
+<span class="yaml-key">ingress:</span>
+  <span class="yaml-key">enabled:</span> <span class="yaml-string">true</span>
+  <span class="yaml-key">className:</span> <span class="yaml-string">nginx</span>
+  <span class="yaml-key">annotations:</span>
+    <span class="yaml-key">cert-manager.io/cluster-issuer:</span> <span class="yaml-string">letsencrypt-prod</span>
+
+<span class="yaml-key">resources:</span>
+  <span class="yaml-key">limits:</span>
+    <span class="yaml-key">cpu:</span> <span class="yaml-string">500m</span>
+    <span class="yaml-key">memory:</span> <span class="yaml-string">512Mi</span>
+  <span class="yaml-key">requests:</span>
+    <span class="yaml-key">cpu:</span> <span class="yaml-string">100m</span>
+    <span class="yaml-key">memory:</span> <span class="yaml-string">128Mi</span>`
+            },
+            'values-backend': {
+                title: 'Backend values.yaml (Default)',
+                content: `<span class="yaml-comment"># Default values for backend-chart</span>
+<span class="yaml-key">replicaCount:</span> <span class="yaml-number">3</span>
+
+<span class="yaml-key">image:</span>
+  <span class="yaml-key">repository:</span> <span class="yaml-string">nexus:8082/backend-api</span>
+  <span class="yaml-key">pullPolicy:</span> <span class="yaml-string">IfNotPresent</span>
+  <span class="yaml-key">tag:</span> <span class="yaml-string">""</span> <span class="yaml-comment"># Overridden by environment values</span>
+
+<span class="yaml-key">service:</span>
+  <span class="yaml-key">type:</span> <span class="yaml-string">ClusterIP</span>
+  <span class="yaml-key">port:</span> <span class="yaml-number">80</span>
+  <span class="yaml-key">targetPort:</span> <span class="yaml-number">8080</span>
+
+<span class="yaml-key">env:</span>
+  <span class="yaml-key">DATABASE_URL:</span> <span class="yaml-string">"postgresql://user:pass@postgres:5432/mydb"</span>
+  <span class="yaml-key">REDIS_URL:</span> <span class="yaml-string">"redis://redis:6379"</span>
+
+<span class="yaml-key">resources:</span>
+  <span class="yaml-key">limits:</span>
+    <span class="yaml-key">cpu:</span> <span class="yaml-string">1000m</span>
+    <span class="yaml-key">memory:</span> <span class="yaml-string">1Gi</span>
+  <span class="yaml-key">requests:</span>
+    <span class="yaml-key">cpu:</span> <span class="yaml-string">200m</span>
+    <span class="yaml-key">memory:</span> <span class="yaml-string">256Mi</span>`
+            },
+            'deployment-frontend': {
+                title: 'Frontend deployment.yaml',
+                content: `<span class="yaml-key">apiVersion:</span> <span class="yaml-string">apps/v1</span>
+<span class="yaml-key">kind:</span> <span class="yaml-string">Deployment</span>
+<span class="yaml-key">metadata:</span>
+  <span class="yaml-key">name:</span> <span class="yaml-string">{{ include "frontend-chart.fullname" . }}</span>
+  <span class="yaml-key">labels:</span>
+    {{- include "frontend-chart.labels" . | nindent 4 }}
+<span class="yaml-key">spec:</span>
+  <span class="yaml-key">replicas:</span> <span class="yaml-string">{{ .Values.replicaCount }}</span>
+  <span class="yaml-key">selector:</span>
+    <span class="yaml-key">matchLabels:</span>
+      {{- include "frontend-chart.selectorLabels" . | nindent 6 }}
+  <span class="yaml-key">template:</span>
+    <span class="yaml-key">metadata:</span>
+      <span class="yaml-key">labels:</span>
+        {{- include "frontend-chart.selectorLabels" . | nindent 8 }}
+    <span class="yaml-key">spec:</span>
+      <span class="yaml-key">containers:</span>
+        - <span class="yaml-key">name:</span> <span class="yaml-string">{{ .Chart.Name }}</span>
+          <span class="yaml-key">image:</span> <span class="yaml-string">"{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"</span>
+          <span class="yaml-key">imagePullPolicy:</span> <span class="yaml-string">{{ .Values.image.pullPolicy }}</span>
+          <span class="yaml-key">ports:</span>
+            - <span class="yaml-key">name:</span> <span class="yaml-string">http</span>
+              <span class="yaml-key">containerPort:</span> <span class="yaml-number">3000</span>
+              <span class="yaml-key">protocol:</span> <span class="yaml-string">TCP</span>
+          <span class="yaml-key">livenessProbe:</span>
+            <span class="yaml-key">httpGet:</span>
+              <span class="yaml-key">path:</span> <span class="yaml-string">/health</span>
+              <span class="yaml-key">port:</span> <span class="yaml-string">http</span>
+          <span class="yaml-key">readinessProbe:</span>
+            <span class="yaml-key">httpGet:</span>
+              <span class="yaml-key">path:</span> <span class="yaml-string">/ready</span>
+              <span class="yaml-key">port:</span> <span class="yaml-string">http</span>
+          <span class="yaml-key">resources:</span>
+            {{- toYaml .Values.resources | nindent 12 }}`
+            },
+            'service-frontend': {
+                title: 'Frontend service.yaml',
+                content: `<span class="yaml-key">apiVersion:</span> <span class="yaml-string">v1</span>
+<span class="yaml-key">kind:</span> <span class="yaml-string">Service</span>
+<span class="yaml-key">metadata:</span>
+  <span class="yaml-key">name:</span> <span class="yaml-string">{{ include "frontend-chart.fullname" . }}</span>
+  <span class="yaml-key">labels:</span>
+    {{- include "frontend-chart.labels" . | nindent 4 }}
+<span class="yaml-key">spec:</span>
+  <span class="yaml-key">type:</span> <span class="yaml-string">{{ .Values.service.type }}</span>
+  <span class="yaml-key">ports:</span>
+    - <span class="yaml-key">port:</span> <span class="yaml-string">{{ .Values.service.port }}</span>
+      <span class="yaml-key">targetPort:</span> <span class="yaml-string">{{ .Values.service.targetPort }}</span>
+      <span class="yaml-key">protocol:</span> <span class="yaml-string">TCP</span>
+      <span class="yaml-key">name:</span> <span class="yaml-string">http</span>
+  <span class="yaml-key">selector:</span>
+    {{- include "frontend-chart.selectorLabels" . | nindent 4 }}`
+            },
+            'ingress-frontend': {
+                title: 'Frontend ingress.yaml',
+                content: `{{- if .Values.ingress.enabled -}}
+<span class="yaml-key">apiVersion:</span> <span class="yaml-string">networking.k8s.io/v1</span>
+<span class="yaml-key">kind:</span> <span class="yaml-string">Ingress</span>
+<span class="yaml-key">metadata:</span>
+  <span class="yaml-key">name:</span> <span class="yaml-string">{{ include "frontend-chart.fullname" . }}</span>
+  <span class="yaml-key">labels:</span>
+    {{- include "frontend-chart.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  <span class="yaml-key">annotations:</span>
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+<span class="yaml-key">spec:</span>
+  {{- if .Values.ingress.className }}
+  <span class="yaml-key">ingressClassName:</span> <span class="yaml-string">{{ .Values.ingress.className }}</span>
+  {{- end }}
+  <span class="yaml-key">rules:</span>
+    - <span class="yaml-key">host:</span> <span class="yaml-string">{{ .Values.ingress.host }}</span>
+      <span class="yaml-key">http:</span>
+        <span class="yaml-key">paths:</span>
+          - <span class="yaml-key">path:</span> <span class="yaml-string">/</span>
+            <span class="yaml-key">pathType:</span> <span class="yaml-string">Prefix</span>
+            <span class="yaml-key">backend:</span>
+              <span class="yaml-key">service:</span>
+                <span class="yaml-key">name:</span> <span class="yaml-string">{{ include "frontend-chart.fullname" . }}</span>
+                <span class="yaml-key">port:</span>
+                  <span class="yaml-key">number:</span> <span class="yaml-string">{{ .Values.service.port }}</span>
+{{- end }}`
+            },
+            'deployment-backend': {
+                title: 'Backend deployment.yaml',
+                content: `<span class="yaml-key">apiVersion:</span> <span class="yaml-string">apps/v1</span>
+<span class="yaml-key">kind:</span> <span class="yaml-string">Deployment</span>
+<span class="yaml-key">metadata:</span>
+  <span class="yaml-key">name:</span> <span class="yaml-string">{{ include "backend-chart.fullname" . }}</span>
+  <span class="yaml-key">labels:</span>
+    {{- include "backend-chart.labels" . | nindent 4 }}
+<span class="yaml-key">spec:</span>
+  <span class="yaml-key">replicas:</span> <span class="yaml-string">{{ .Values.replicaCount }}</span>
+  <span class="yaml-key">selector:</span>
+    <span class="yaml-key">matchLabels:</span>
+      {{- include "backend-chart.selectorLabels" . | nindent 6 }}
+  <span class="yaml-key">template:</span>
+    <span class="yaml-key">metadata:</span>
+      <span class="yaml-key">labels:</span>
+        {{- include "backend-chart.selectorLabels" . | nindent 8 }}
+    <span class="yaml-key">spec:</span>
+      <span class="yaml-key">containers:</span>
+        - <span class="yaml-key">name:</span> <span class="yaml-string">{{ .Chart.Name }}</span>
+          <span class="yaml-key">image:</span> <span class="yaml-string">"{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"</span>
+          <span class="yaml-key">imagePullPolicy:</span> <span class="yaml-string">{{ .Values.image.pullPolicy }}</span>
+          <span class="yaml-key">ports:</span>
+            - <span class="yaml-key">name:</span> <span class="yaml-string">http</span>
+              <span class="yaml-key">containerPort:</span> <span class="yaml-number">8080</span>
+              <span class="yaml-key">protocol:</span> <span class="yaml-string">TCP</span>
+          <span class="yaml-key">env:</span>
+            {{- range $key, $value := .Values.env }}
+            - <span class="yaml-key">name:</span> <span class="yaml-string">{{ $key }}</span>
+              <span class="yaml-key">value:</span> <span class="yaml-string">{{ $value | quote }}</span>
+            {{- end }}
+          <span class="yaml-key">livenessProbe:</span>
+            <span class="yaml-key">httpGet:</span>
+              <span class="yaml-key">path:</span> <span class="yaml-string">/health</span>
+              <span class="yaml-key">port:</span> <span class="yaml-string">http</span>
+            <span class="yaml-key">initialDelaySeconds:</span> <span class="yaml-number">30</span>
+          <span class="yaml-key">readinessProbe:</span>
+            <span class="yaml-key">httpGet:</span>
+              <span class="yaml-key">path:</span> <span class="yaml-string">/ready</span>
+              <span class="yaml-key">port:</span> <span class="yaml-string">http</span>
+          <span class="yaml-key">resources:</span>
+            {{- toYaml .Values.resources | nindent 12 }}`
+            },
+            'service-backend': {
+                title: 'Backend service.yaml',
+                content: `<span class="yaml-key">apiVersion:</span> <span class="yaml-string">v1</span>
+<span class="yaml-key">kind:</span> <span class="yaml-string">Service</span>
+<span class="yaml-key">metadata:</span>
+  <span class="yaml-key">name:</span> <span class="yaml-string">{{ include "backend-chart.fullname" . }}</span>
+  <span class="yaml-key">labels:</span>
+    {{- include "backend-chart.labels" . | nindent 4 }}
+<span class="yaml-key">spec:</span>
+  <span class="yaml-key">type:</span> <span class="yaml-string">{{ .Values.service.type }}</span>
+  <span class="yaml-key">ports:</span>
+    - <span class="yaml-key">port:</span> <span class="yaml-string">{{ .Values.service.port }}</span>
+      <span class="yaml-key">targetPort:</span> <span class="yaml-string">{{ .Values.service.targetPort }}</span>
+      <span class="yaml-key">protocol:</span> <span class="yaml-string">TCP</span>
+      <span class="yaml-key">name:</span> <span class="yaml-string">http</span>
+  <span class="yaml-key">selector:</span>
+    {{- include "backend-chart.selectorLabels" . | nindent 4 }}`
+            },
+            'configmap-backend': {
+                title: 'Backend configmap.yaml',
+                content: `<span class="yaml-key">apiVersion:</span> <span class="yaml-string">v1</span>
+<span class="yaml-key">kind:</span> <span class="yaml-string">ConfigMap</span>
+<span class="yaml-key">metadata:</span>
+  <span class="yaml-key">name:</span> <span class="yaml-string">{{ include "backend-chart.fullname" . }}-config</span>
+  <span class="yaml-key">labels:</span>
+    {{- include "backend-chart.labels" . | nindent 4 }}
+<span class="yaml-key">data:</span>
+  <span class="yaml-key">app.properties:</span> <span class="yaml-string">|</span>
+    <span class="yaml-comment"># Application Configuration</span>
+    server.port=8080
+    logging.level.com.company.api=DEBUG
+    
+    <span class="yaml-comment"># Database Configuration</span>
+    spring.datasource.url={{ .Values.database.url }}
+    spring.datasource.username={{ .Values.database.username }}
+    
+    <span class="yaml-comment"># Redis Configuration</span>
+    spring.redis.host={{ .Values.redis.host }}
+    spring.redis.port={{ .Values.redis.port }}
+    
+  <span class="yaml-key">logback.xml:</span> <span class="yaml-string">|</span>
+    <?xml version="1.0" encoding="UTF-8"?>
+    <configuration>
+        <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder>
+                <pattern>%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>
+            </encoder>
+        </appender>
+        <root level="INFO">
+            <appender-ref ref="STDOUT" />
+        </root>
+    </configuration>`
+            }
+        };
+
+        // Environment-specific values
+        function generateEnvValues(env, app) {
+            const envConfigs = {
+                'dev': { replicas: 1, domain: 'dev.company.com', resources: { cpu: '100m', memory: '128Mi' } },
+                'sit': { replicas: 1, domain: 'sit.company.com', resources: { cpu: '200m', memory: '256Mi' } },
+                'uat': { replicas: 2, domain: 'uat.company.com', resources: { cpu: '300m', memory: '512Mi' } },
+                'prod': { replicas: 3, domain: 'company.com', resources: { cpu: '500m', memory: '1Gi' } }
+            };
+            
+            const config = envConfigs[env];
+            const imageTag = env === 'prod' ? 'v1.2.3' : env === 'uat' ? 'v1.2.3-rc1' : 'latest';
+            
+            return {
+                title: `${app} - ${env.toUpperCase()} Environment Values`,
+                content: `<span class="yaml-comment"># Environment: ${env.toUpperCase()}</span>
+<span class="yaml-comment"># Application: ${app}</span>
+
+<span class="yaml-key">replicaCount:</span> <span class="yaml-number">${config.replicas}</span>
+
+<span class="yaml-key">image:</span>
+  <span class="yaml-key">tag:</span> <span class="yaml-string">"${imageTag}"</span>
+
+<span class="yaml-key">ingress:</span>
+  <span class="yaml-key">enabled:</span> <span class="yaml-string">true</span>
+  <span class="yaml-key">host:</span> <span class="yaml-string">${app}.${config.domain}</span>
+  <span class="yaml-key">annotations:</span>
+    <span class="yaml-key">nginx.ingress.kubernetes.io/rate-limit:</span> <span class="yaml-string">"100"</span>
+    <span class="yaml-key">nginx.ingress.kubernetes.io/ssl-redirect:</span> <span class="yaml-string">"true"</span>
+
+<span class="yaml-key">resources:</span>
+  <span class="yaml-key">limits:</span>
+    <span class="yaml-key">cpu:</span> <span class="yaml-string">${config.resources.cpu}</span>
+    <span class="yaml-key">memory:</span> <span class="yaml-string">${config.resources.memory}</span>
+  <span class="yaml-key">requests:</span>
+    <span class="yaml-key">cpu:</span> <span class="yaml-string">${Math.round(parseInt(config.resources.cpu) / 2)}m</span>
+    <span class="yaml-key">memory:</span> <span class="yaml-string">${config.resources.memory.replace('Gi', 'Mi').replace('Mi', parseInt(config.resources.memory)/2 + 'Mi')}</span>
+
+<span class="yaml-key">env:</span>
+  <span class="yaml-key">NODE_ENV:</span> <span class="yaml-string">${env}</span>
+  <span class="yaml-key">LOG_LEVEL:</span> <span class="yaml-string">${env === 'prod' ? 'error' : 'debug'}</span>`
+            };
+        }
+
+        // ArgoCD Application examples
+        function generateArgoCDApp(app) {
+            const isBackend = app.includes('api');
+            const chartName = isBackend ? 'backend-chart' : 'frontend-chart';
+            
+            return {
+                title: `ArgoCD Application - ${app}`,
+                content: `<span class="yaml-key">apiVersion:</span> <span class="yaml-string">argoproj.io/v1alpha1</span>
+<span class="yaml-key">kind:</span> <span class="yaml-string">Application</span>
+<span class="yaml-key">metadata:</span>
+  <span class="yaml-key">name:</span> <span class="yaml-string">${app}</span>
+  <span class="yaml-key">namespace:</span> <span class="yaml-string">argocd</span>
+  <span class="yaml-key">finalizers:</span>
+    - <span class="yaml-string">resources-finalizer.argocd.argoproj.io</span>
+<span class="yaml-key">spec:</span>
+  <span class="yaml-key">project:</span> <span class="yaml-string">default</span>
+  <span class="yaml-key">source:</span>
+    <span class="yaml-key">repoURL:</span> <span class="yaml-string">https://github.com/company/gitops-repo</span>
+    <span class="yaml-key">targetRevision:</span> <span class="yaml-string">HEAD</span>
+    <span class="yaml-key">path:</span> <span class="yaml-string">helm-charts/${chartName}</span>
+    <span class="yaml-key">helm:</span>
+      <span class="yaml-key">valueFiles:</span>
+        - <span class="yaml-string">../../apps/${isBackend ? 'backend' : 'frontend'}/${app.split('-').slice(-1)[0]}/values.prod.yaml</span>
+  <span class="yaml-key">destination:</span>
+    <span class="yaml-key">server:</span> <span class="yaml-string">https://kubernetes.default.svc</span>
+    <span class="yaml-key">namespace:</span> <span class="yaml-string">production</span>
+  <span class="yaml-key">syncPolicy:</span>
+    <span class="yaml-key">automated:</span>
+      <span class="yaml-key">prune:</span> <span class="yaml-string">true</span>
+      <span class="yaml-key">selfHeal:</span> <span class="yaml-string">true</span>
+    <span class="yaml-key">syncOptions:</span>
+      - <span class="yaml-string">CreateNamespace=true</span>
+      - <span class="yaml-string">PrunePropagationPolicy=foreground</span>
+      - <span class="yaml-string">PruneLast=true</span>
+  <span class="yaml-key">revisionHistoryLimit:</span> <span class="yaml-number">10</span>`
+            };
+        }
+
+        // Modal functionality
+        const modal = document.getElementById('fileModal');
+        const modalTitle = document.getElementById('modalTitle');
+        const fileContent = document.getElementById('fileContent');
+        const closeBtn = document.getElementsByClassName('close')[0];
+
+        function showFileContent(fileType, data = {}) {
+            let content;
+            
+            if (fileType === 'values-env') {
+                content = generateEnvValues(data.env, data.app);
+            } else if (fileType === 'argocd-app') {
+                content = generateArgoCDApp(data.app);
+            } else {
+                const key = fileType + (data.type ? `-${data.type}` : '');
+                content = fileExamples[key];
+            }
+
+            if (content) {
+                modalTitle.textContent = content.title;
+                fileContent.innerHTML = content.content;
+                modal.style.display = 'block';
+            }
+        }
+
+        // Event listeners
+        document.addEventListener('DOMContentLoaded', () => {
+            // Click events for files
+            document.querySelectorAll('.clickable-file').forEach(file => {
+                file.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const fileType = file.dataset.file;
+                    const data = {
+                        type: file.dataset.type,
+                        env: file.dataset.env,
+                        app: file.dataset.app
+                    };
+                    showFileContent(fileType, data);
+                });
+            });
+
+            // Close modal events
+            closeBtn.addEventListener('click', () => {
+                modal.style.display = 'none';
+            });
+
+            window.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    modal.style.display = 'none';
+                }
+            });
+
+            // Enhanced hover effects for machines and components
+            const components = document.querySelectorAll('.component-mini');
+            const machines = document.querySelectorAll('.machine-box');
+            
+            components.forEach(component => {
+                if (component) {
+                    component.addEventListener('mouseenter', () => {
+                        component.style.transform = 'translateX(8px) scale(1.02)';
+                        component.style.background = '#e3f2fd';
+                        component.style.borderLeftWidth = '6px';
+                    });
+                    
+                    component.addEventListener('mouseleave', () => {
+                        component.style.transform = 'translateX(0) scale(1)';
+                        component.style.background = '#f8f9fa';
+                        component.style.borderLeftWidth = '4px';
+                    });
+                }
+            });
+            
+            machines.forEach(machine => {
+                if (machine) {
+                    machine.addEventListener('mouseenter', () => {
+                        machine.style.transform = 'translateY(-5px) scale(1.02)';
+                        machine.style.boxShadow = '0 15px 40px rgba(0, 0, 0, 0.15)';
+                    });
+                    
+                    machine.addEventListener('mouseleave', () => {
+                        machine.style.transform = 'translateY(0) scale(1)';
+                        machine.style.boxShadow = '0 8px 25px rgba(0, 0, 0, 0.1)';
+                    });
+                }
+            });
+        });
+    </script>
+</body>
+</html>
